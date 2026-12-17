@@ -49,7 +49,7 @@ def _make(pick: Callable[[int], int], mark: bool, mobile: bool) -> JPAddress:
     """pick(n) は 0..n-1 の整数を返す。乱数源を差し替えて seed 再現と HMAC 決定性の両方に使う。"""
     zipc, pref, city, town, pref_k, city_k, town_k, areas = _rows()[pick(len(_rows()))]
     if mark:
-        # 900 番台の番地と「架空」入りの建物名で、架空だと一目で分かるようにする
+        # 900 番台の番地、「架空」入りの建物名、実在しえない電話番号で、架空だと一目で分かるようにする
         banchi = f"{900 + pick(100)}-{1 + pick(30)}"
         building = f"{MARK_WORD}{_BUILDING_NAMES[pick(len(_BUILDING_NAMES))]}{_BUILDING_KINDS[pick(len(_BUILDING_KINDS))]} {1 + pick(9)}0{1 + pick(9)}"
     else:
@@ -58,12 +58,16 @@ def _make(pick: Callable[[int], int], mark: bool, mobile: bool) -> JPAddress:
         if pick(2):
             building = f"{_BUILDING_NAMES[pick(len(_BUILDING_NAMES))]}{_BUILDING_KINDS[pick(len(_BUILDING_KINDS))]} {1 + pick(9)}0{1 + pick(9)}"
     if mobile:
-        phone = f"{MOBILE_PREFIXES[pick(3)]}-{_digits(pick, 4)}-{_digits(pick, 4)}"
+        # 印あり: 090-0000-xxxx。電気通信番号計画で携帯番号の C (4 桁目) は 0 を除くので割り当てられない
+        head = "0000" if mark else str(1 + pick(9)) + _digits(pick, 3)
+        phone = f"{MOBILE_PREFIXES[pick(3)]}-{head}-{_digits(pick, 4)}"
     else:
         cands = areas.split(",")
         area = cands[pick(len(cands))]
-        # 市外局番 + 市内局番 = 6 桁 (0 込み)。市内局番の先頭は 2〜9
-        local = str(2 + pick(8)) + _digits(pick, 5 - len(area))
+        # 市外局番 (0 込み) + 市内局番 = 6 桁。指定済みの市内局番は 2〜9 で始まるので、
+        # 印ありは市内局番を 0 で埋めて実在しえない形にする (README「電話番号」参照)
+        n = 6 - len(area)
+        local = "0" * n if mark else str(2 + pick(8)) + _digits(pick, n - 1)
         phone = f"{area}-{local}-{_digits(pick, 4)}"
     return JPAddress(f"{zipc[:3]}-{zipc[3:]}", pref, city, town, banchi, building, phone, pref_k, city_k, town_k)
 
@@ -72,7 +76,7 @@ def _digits(pick: Callable[[int], int], n: int) -> str:
     return "".join(str(pick(10)) for _ in range(n))
 
 
-def deterministic_record(value: str, key: bytes | str, *, mark: bool = False, mobile: bool = False) -> JPAddress:
+def deterministic_record(value: str, key: bytes | str, *, mark: bool = True, mobile: bool = False) -> JPAddress:
     """元の値と鍵から、いつも同じ架空の組を返す (HMAC-SHA256)。鍵なしは許さない。
 
     同じ (value, key) なら Python や Faker の版によらず同じ結果になる。
@@ -100,11 +104,11 @@ class JaAddressProvider(BaseProvider):
     def _pick(self, n: int) -> int:
         return self.generator.random.randrange(n)
 
-    def jp_address_record(self, mark: bool = False, mobile: bool = False) -> JPAddress:
+    def jp_address_record(self, mark: bool = True, mobile: bool = False) -> JPAddress:
         """郵便番号・住所・電話番号が整合した 1 組。"""
         return _make(self._pick, mark, mobile)
 
-    def jp_address_record_for(self, value: str, key: bytes | str, mark: bool = False, mobile: bool = False) -> JPAddress:
+    def jp_address_record_for(self, value: str, key: bytes | str, mark: bool = True, mobile: bool = False) -> JPAddress:
         """deterministic_record と同じ。seed には影響されない。"""
         return deterministic_record(value, key, mark=mark, mobile=mobile)
 
@@ -118,8 +122,8 @@ class JaAddressProvider(BaseProvider):
     def jp_city(self) -> str:
         return self.jp_address_record().city
 
-    def jp_address(self, mark: bool = False) -> str:
+    def jp_address(self, mark: bool = True) -> str:
         return self.jp_address_record(mark=mark).address
 
-    def jp_phone_number(self, mobile: bool = False) -> str:
-        return self.jp_address_record(mobile=mobile).phone_number
+    def jp_phone_number(self, mobile: bool = False, mark: bool = True) -> str:
+        return self.jp_address_record(mark=mark, mobile=mobile).phone_number

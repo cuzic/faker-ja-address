@@ -21,27 +21,47 @@ class ProviderTest(unittest.TestCase):
         self.fake = make_fake(1)
 
     def test_postcode_and_address_from_same_row_and_areacode_fits(self):
-        for _ in range(2000):
-            r = self.fake.jp_address_record()
-            key = (r.postcode.replace("-", ""), r.prefecture, r.city, r.town)
-            self.assertIn(key, ROWS)
-            self.assertIn(r.phone_number.split("-")[0], ROWS[key])
+        for mark in (True, False):
+            for _ in range(2000):
+                r = self.fake.jp_address_record(mark=mark)
+                key = (r.postcode.replace("-", ""), r.prefecture, r.city, r.town)
+                self.assertIn(key, ROWS)
+                self.assertIn(r.phone_number.split("-")[0], ROWS[key])
 
     def test_phone_is_10_digits(self):
+        for mark in (True, False):
+            for _ in range(2000):
+                p = self.fake.jp_phone_number(mark=mark)
+                self.assertRegex(p, r"^0\d+-\d+-\d{4}$")
+                self.assertEqual(len(p.replace("-", "")), 10)
+
+    def test_marked_phone_local_exchange_is_unassignable(self):
+        # 指定済みの市内局番は 2〜9 で始まる。印ありは 0 で埋める
         for _ in range(2000):
-            p = self.fake.jp_phone_number()
-            self.assertRegex(p, r"^0\d+-\d+-\d{4}$")
-            self.assertEqual(len(p.replace("-", "")), 10)
+            area, local, _sub = self.fake.jp_phone_number().split("-")
+            self.assertEqual(local, "0" * (6 - len(area)))
+
+    def test_unmarked_phone_local_exchange_is_realistic(self):
+        for _ in range(2000):
+            local = self.fake.jp_phone_number(mark=False).split("-")[1]
+            self.assertIn(local[0], "23456789")
 
     def test_mobile(self):
-        p = self.fake.jp_phone_number(mobile=True)
-        self.assertRegex(p, r"^0[789]0-\d{4}-\d{4}$")
+        self.assertRegex(self.fake.jp_phone_number(mobile=True), r"^0[789]0-0000-\d{4}$")
+        for _ in range(200):
+            self.assertRegex(self.fake.jp_phone_number(mobile=True, mark=False), r"^0[789]0-[1-9]\d{3}-\d{4}$")
 
-    def test_mark(self):
-        r = self.fake.jp_address_record(mark=True)
+    def test_mark_is_default(self):
+        r = self.fake.jp_address_record()
         self.assertRegex(r.chome_banchi, r"^9\d\d-\d+$")
         self.assertIn("架空", r.building)
         self.assertIn("架空", r.address)
+        self.assertIn("架空", self.fake.jp_address())
+
+    def test_unmarked(self):
+        r = self.fake.jp_address_record(mark=False)
+        self.assertRegex(r.chome_banchi, r"^\d-\d+-\d+$")
+        self.assertNotIn("架空", r.building)
 
     def test_seed_reproducible(self):
         a, b = make_fake(42), make_fake(42)
@@ -67,15 +87,17 @@ class DeterministicTest(unittest.TestCase):
 
     def test_consistent(self):
         for i in range(500):
-            r = deterministic_record(str(i), b"k", mark=True)
+            r = deterministic_record(str(i), b"k")
             key = (r.postcode.replace("-", ""), r.prefecture, r.city, r.town)
             self.assertIn(r.phone_number.split("-")[0], ROWS[key])
 
     def test_stable_value(self):
         # 同梱データを作り直したら更新する (アルゴリズムが黙って変わらないための固定値)
-        r = deterministic_record("test", b"key")
-        self.assertEqual((r.postcode, r.city, r.town, r.chome_banchi, r.phone_number),
-                         ("370-0886", "高崎市", "下大島町", "5-13-7", "027-963-0432"))
+        r = deterministic_record("test", b"key")  # 既定は印あり
+        self.assertEqual((r.postcode, r.city, r.town, r.chome_banchi, r.building, r.phone_number),
+                         ("370-0886", "高崎市", "下大島町", "983-13", "架空つばきハイツ 809", "027-000-3043"))
+        r = deterministic_record("test", b"key", mark=False)
+        self.assertEqual((r.postcode, r.chome_banchi, r.phone_number), ("370-0886", "5-13-7", "027-963-0432"))
 
 
 if __name__ == "__main__":
