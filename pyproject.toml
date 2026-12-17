@@ -19,6 +19,10 @@ classifiers = [
     "Topic :: Software Development :: Testing",
 ]
 
+[project.urls]
+Repository = "https://github.com/cuzic/faker-ja-address"
+Issues = "https://github.com/cuzic/faker-ja-address/issues"
+
 [dependency-groups]
 # データ生成スクリプト (scripts/build_data.py) だけが使う。配布物の依存には入らない
 build-data = ["pypdf"]
