@@ -1,0 +1,27 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "faker-ja-address"
+version = "0.1.0"
+description = "Faker provider for fictional Japanese addresses whose postcode, municipality and area code are consistent"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "src/faker_ja_address/data/NOTICE.md"]
+authors = [{ name = "Tomoya Kawanishi" }]
+requires-python = ">=3.9"
+dependencies = ["faker"]
+keywords = ["faker", "japan", "address", "postcode", "phone", "test-data", "masking"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Natural Language :: Japanese",
+    "Topic :: Software Development :: Testing",
+]
+
+[dependency-groups]
+# データ生成スクリプト (scripts/build_data.py) だけが使う。配布物の依存には入らない
+build-data = ["pypdf"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/faker_ja_address"]

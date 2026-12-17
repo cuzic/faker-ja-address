@@ -1,0 +1,123 @@
+# faker-ja-address
+
+郵便番号・都道府県・市区町村・町域・電話番号（市外局番）が互いに整合した、日本の**架空の**住所と電話番号を作る [Faker](https://faker.readthedocs.io/) のプロバイダです。テストデータ作りや、個人情報のマスキング（決定的な置き換え）に使えます。
+
+依存は `faker` だけです。
+
+## 使い方
+
+```python
+from faker import Faker
+from faker_ja_address import JaAddressProvider
+
+fake = Faker("ja_JP")
+fake.add_provider(JaAddressProvider)
+fake.seed_instance(1)  # seed で再現できる
+
+r = fake.jp_address_record()
+r.postcode       # '019-2402'
+r.prefecture     # '秋田県'
+r.city           # '大仙市'
+r.town           # '協和船沢'（町域がない行では ''）
+r.chome_banchi   # '2-9-4'
+r.building       # 'かえでレジデンス 704' または ''
+r.phone_number   # '018-906-6907'（市外局番はこの住所の候補から選ぶ）
+r.address        # '秋田県大仙市協和船沢2-9-4 かえでレジデンス 704'
+r._asdict()      # dict にしたいとき。読み (prefecture_kana など) も入っている
+
+fake.jp_address_record(mobile=True)  # 電話番号を携帯 (090/080/070) にする
+fake.jp_address()                    # 住所 1 行
+fake.jp_phone_number()               # 固定電話
+fake.jp_phone_number(mobile=True)    # 携帯
+fake.jp_postcode(); fake.jp_prefecture(); fake.jp_city()
+```
+
+個別メソッド（`jp_postcode` など）は呼ぶたびに別の行から取るので、**互いには整合しません**。整合した組が要るときは `jp_address_record` を使ってください。
+
+### 決定的な置き換え（マスキング用）
+
+```python
+from faker_ja_address import deterministic_record
+
+deterministic_record("東京都千代田区千代田1-1", key=b"secret")  # 同じ値と鍵ならいつも同じ組
+fake.jp_address_record_for("元の値", key="secret")               # 同じもの。seed に影響されない
+```
+
+- 元の値と鍵から HMAC-SHA256 で行と番地・電話番号を選びます。鍵が違えば結果も変わります。
+- **鍵は必須です**。空の鍵は `ValueError` になります（鍵なしだと、候補を総当たりして元の値を推測されうるため）。鍵は秘密にしてください。
+- 同じ値と鍵なら Python や Faker の版によらず同じ結果ですが、同梱データを作り直す（新しい版に上げる）と結果は変わります。
+- 住所は約 12 万通りしかないので、異なる元の値が同じ住所になることがあります（一意の置き換えではありません）。
+
+### 架空だと分かる印
+
+既定は**印なし**です（ふつうの住所に見える）。`mark=True` を付けると、番地を 900 番台（例 `992-26`）にし、建物名に「架空」を入れます（例 `架空あおば荘 206`）。画面や帳票に出て人目に触れるデータでは `mark=True` をおすすめします。
+
+```python
+fake.jp_address_record(mark=True)
+deterministic_record("x", key=b"k", mark=True)
+```
+
+## 電話番号の作り方
+
+- 固定電話：`0` + 市外局番 + 市内局番 + 加入者番号 4 桁 = 合計 10 桁。市内局番の桁数は総務省の一覧どおり（市外局番と市内局番で 0 を含め 6 桁）で、先頭は 2〜9 にしています。
+- 携帯：`090` / `080` / `070` + 8 桁 = 11 桁。
+
+## 限界と注意
+
+- **実在と重なりえます。** 郵便番号・市区町村・町域は実在のものです。番地・建物・加入者番号は乱数ですが、たまたま実在の住所や電話番号と一致することがあります。架空と分かるようにしたいときは `mark=True` を使い、作った電話番号に発信しないでください。
+- **市外局番の対応は粗いです。** 市区町村と市外局番は 1 対 1 ではありません。総務省の一覧の番号区画（町域や丁目で分かれる所あり）を郵便番号データの町域に機械的に当てています。郵便番号データは丁目を持たないため、丁目で分かれる所や町域名の粒度が違う所では候補が 2 つになり（64 行）、どちらかを選びます。
+- **データの基準日**：郵便番号データは 2026年11月30日更新分、市外局番は令和8年3月1日現在です。その後の市町村合併・番号変更は反映されていません。
+
+## データの作り直し
+
+```sh
+uv run --no-project --with pypdf python scripts/build_data.py
+# 手元のファイルを使う場合
+uv run --no-project --with pypdf python scripts/build_data.py --ken-all utf_ken_all.zip --tel-pdf 000141817.pdf
+```
+
+`pypdf` は総務省の PDF を読むためだけの開発時依存で、配布物には入りません。取得日・元ファイルの sha256・件数（対応が付かなかった件数を含む）は `src/faker_ja_address/data/sources.json` に記録されます。現在のデータ：
+
+| 項目 | 件数 |
+|---|---|
+| 郵便番号データの行（加工後） | 120,753 |
+| 番号区画 | 582 |
+| 町域まで含めて市外局番が対応した行 | 120,752 |
+| 市区町村の単位に落として対応させた行 | 1 |
+| 市外局番が付かず除外した行 | 0 |
+
+## テスト
+
+```sh
+uv run --no-project --with faker --with-editable . python -m unittest discover tests
+```
+
+## 出典とライセンス
+
+- コード：MIT License（`LICENSE`）。
+- 同梱データ（`src/faker_ja_address/data/`）は各出典の条件に従います。詳しくは [`NOTICE.md`](src/faker_ja_address/data/NOTICE.md)。
+  - 郵便番号データ：日本郵便株式会社 https://www.post.japanpost.jp/zipcode/download.html （日本郵便は著作権を主張せず、自由に配布できます）
+  - 出典：総務省「市外局番の一覧」（令和8年3月1日現在）https://www.soumu.go.jp/main_sosiki/joho_tsusin/top/tel_number/shigai_list.html を加工して作成。公共データ利用規約（第1.0版）に基づき利用。**この加工データは総務省が作成したものではありません。**
+
+---
+
+## English
+
+A [Faker](https://faker.readthedocs.io/) provider that generates **fictional** Japanese addresses and phone numbers where the postcode, prefecture, municipality, town and phone area code are consistent with each other. Depends only on `faker`.
+
+```python
+from faker import Faker
+from faker_ja_address import JaAddressProvider, deterministic_record
+
+fake = Faker("ja_JP")
+fake.add_provider(JaAddressProvider)
+fake.jp_address_record()              # NamedTuple: postcode, prefecture, city, town, chome_banchi, building, phone_number, ...
+fake.jp_address_record(mark=True)     # street number 900-999 and "架空" (fictional) in the building name
+fake.jp_phone_number(mobile=True)
+deterministic_record("original value", key=b"secret")  # same input + key -> same record (HMAC-SHA256); key required
+```
+
+- Default is unmarked; use `mark=True` to make records visibly fictional.
+- Street numbers, buildings and subscriber numbers are random but may coincide with real ones. Do not call generated numbers.
+- Area-code mapping is a coarse, automated mapping of MIC number areas onto postcode towns; where a boundary splits a town by chome, both candidates are kept.
+- Data: Japan Post postcode data (2026-11-30 update; no copyright claimed) and MIC "List of area codes" (as of 2026-03-01; processed by this project, not produced by MIC). Code is MIT; data follows its sources' terms (see `NOTICE.md`).

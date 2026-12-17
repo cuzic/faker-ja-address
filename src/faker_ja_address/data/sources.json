@@ -1,0 +1,25 @@
+{
+  "retrieved": "2026-12-17",
+  "sources": {
+    "ken_all": {
+      "url": "https://www.post.japanpost.jp/service/search/zipcode/download/utf/zip/utf_ken_all.zip",
+      "sha256": "a091fca4727f031abdf17235f6835984de6e4a8f14b053e9c5424d6aa1108cf4"
+    },
+    "shigai_list": {
+      "url": "https://www.soumu.go.jp/main_content/000141817.pdf",
+      "page": "https://www.soumu.go.jp/main_sosiki/joho_tsusin/top/tel_number/shigai_list.html",
+      "as_of": "令和8年3月1日現在",
+      "sha256": "7c49aca526eb5a82d6e8fc492a2fe750ca86513af840eaa30bf216844300287f"
+    }
+  },
+  "stats": {
+    "ken_all_rows_used": 120753,
+    "tel_number_areas": 582,
+    "tel_items": 1489,
+    "tel_items_matching_no_address": 0,
+    "rows_matched_by_town": 120752,
+    "rows_fallback_to_city": 1,
+    "rows_dropped_no_areacode": 0,
+    "rows_written": 120753
+  }
+}
