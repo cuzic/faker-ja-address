@@ -53,7 +53,7 @@ class ProviderTest(unittest.TestCase):
 
     def test_mark_is_default(self):
         r = self.fake.jp_address_record()
-        self.assertRegex(r.chome_banchi, r"^9\d\d-\d+$")
+        self.assertRegex(r.chome_banchi, r"^[A-Z]{3}-[A-Z]{2}$")  # 英字とハイフンだけ、数字なし
         self.assertIn("架空", r.building)
         self.assertIn("架空", r.address)
         self.assertIn("架空", self.fake.jp_address())
@@ -88,6 +88,7 @@ class DeterministicTest(unittest.TestCase):
     def test_consistent(self):
         for i in range(500):
             r = deterministic_record(str(i), b"k")
+            self.assertRegex(r.chome_banchi, r"^[A-Z]+-[A-Z]+$")
             key = (r.postcode.replace("-", ""), r.prefecture, r.city, r.town)
             self.assertIn(r.phone_number.split("-")[0], ROWS[key])
 
@@ -95,7 +96,7 @@ class DeterministicTest(unittest.TestCase):
         # 同梱データを作り直したら更新する (アルゴリズムが黙って変わらないための固定値)
         r = deterministic_record("test", b"key")  # 既定は印あり
         self.assertEqual((r.postcode, r.city, r.town, r.chome_banchi, r.building, r.phone_number),
-                         ("370-0886", "高崎市", "下大島町", "983-13", "架空つばきハイツ 809", "027-000-3043"))
+                         ("370-0886", "高崎市", "下大島町", "HUY-UV", "架空かえでマンション 909", "027-000-3257"))
         r = deterministic_record("test", b"key", mark=False)
         self.assertEqual((r.postcode, r.chome_banchi, r.phone_number), ("370-0886", "5-13-7", "027-963-0432"))
 

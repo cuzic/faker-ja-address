@@ -19,10 +19,10 @@ r.postcode       # '019-2402'
 r.prefecture     # '秋田県'
 r.city           # '大仙市'
 r.town           # '協和船沢'（町域がない行では ''）
-r.chome_banchi   # '972-28'（既定は印あり。900 番台）
-r.building       # '架空みどりマンション 208'
-r.phone_number   # '018-000-7631'（市外局番はこの住所の候補、市内局番は 0 埋め）
-r.address        # '秋田県大仙市協和船沢972-28 架空みどりマンション 208'
+r.chome_banchi   # 'UCJ-DR'（既定は印あり。英字だけの番地）
+r.building       # '架空かえでレジデンス 704'
+r.phone_number   # '018-000-7066'（市外局番はこの住所の候補、市内局番は 0 埋め）
+r.address        # '秋田県大仙市協和船沢UCJ-DR 架空かえでレジデンス 704'
 r._asdict()      # dict にしたいとき。読み (prefecture_kana など) も入っている
 
 fake.jp_address_record(mark=False)   # 印なし: 番地 '2-9-4'、建物なしか 'かえでレジデンス 704'、電話 '018-906-6907' のような形
@@ -55,10 +55,12 @@ fake.jp_address_record_for("元の値", key="secret")               # 同じも�
 
 | 項目 | 印あり（既定） | 印なし（`mark=False`） |
 |---|---|---|
-| 番地 | 900 番台（例 `972-28`） | `2-9-4` の形 |
-| 建物 | 「架空」入り（例 `架空みどりマンション 208`） | なし、またはふつうの建物名 |
-| 固定電話 | 市内局番を 0 で埋めた、割り当てられない形（例 `018-000-7631`、`01398-0-0837`） | 市内局番の先頭が 2〜9 の、実在しうる形 |
+| 番地 | 半角大文字の英字だけ（例 `UCJ-DR`） | `2-9-4` の形 |
+| 建物 | 「架空」入り（例 `架空かえでレジデンス 704`） | なし、またはふつうの建物名 |
+| 固定電話 | 市内局番を 0 で埋めた、割り当てられない形（例 `018-000-7066`、`01398-0-0837`） | 市内局番の先頭が 2〜9 の、実在しうる形 |
 | 携帯 | `090-0000-xxxx` の形（割り当てられない） | `090-1234-5678` の形 |
+
+印ありの番地は英字 3 文字と 2 文字をハイフンでつないだ形です（数字版の `9-30-20` と同じくらいの長さ）。英字だけの番地は実在しないので一目で仮と分かります。`AAA-AA` のような同じ文字の繰り返しにせず乱数にしたのは、複数件を並べたときに区別できるようにするためです（24 文字の 5 桁で約 800 万通り）。数字の 0・1 と見誤りやすい I と O は使いません。
 
 印なしは見た目が本物と区別できないので、画面・帳票・外部に出るデータでは使わないでください。
 
@@ -81,7 +83,7 @@ fake.jp_address_record_for("元の値", key="secret")               # 同じも�
 
 ## 限界と注意
 
-- **実在と重なりえます。** 郵便番号・市区町村・町域は実在のものです。印あり（既定）の番地は 900 番台、電話番号は割り当てられない形ですが、900 番台の番地が実在する地域もあります。印なし（`mark=False`）の番地・建物・電話番号は乱数で、たまたま実在の住所や電話番号と一致することがあります。作った電話番号に発信しないでください。
+- **実在と重なりえます。** 郵便番号・市区町村・町域は実在のものです。印あり（既定）の番地は英字だけ、電話番号は割り当てられない形なので、実在の住所・番号とは一致しません（郵便番号から町域までは実在）。印なし（`mark=False`）の番地・建物・電話番号は乱数で、たまたま実在の住所や電話番号と一致することがあります。作った電話番号に発信しないでください。
 - **市外局番の対応は粗いです。** 市区町村と市外局番は 1 対 1 ではありません。総務省の一覧の番号区画（町域や丁目で分かれる所あり）を郵便番号データの町域に機械的に当てています。郵便番号データは丁目を持たないため、丁目で分かれる所や町域名の粒度が違う所では候補が 2 つになり（64 行）、どちらかを選びます。
 - **データの基準日**：郵便番号データは 2026年11月30日更新分、市外局番は令和8年3月1日現在です。その後の市町村合併・番号変更は反映されていません。
 
@@ -134,7 +136,7 @@ fake.jp_phone_number(mobile=True)     # '080-0000-0681'
 deterministic_record("original value", key=b"secret")  # same input + key -> same record (HMAC-SHA256); key required
 ```
 
-- Marked by default (`mark=True`, also for `deterministic_record`): street number 900-999, "架空" (fictional) in the building name, and an unassignable phone number. Fixed lines keep the real area code for the address and fill the local exchange code with zeros (e.g. `018-000-7631`); mobiles use `090-0000-xxxx`. The last 4 digits stay random so that records remain distinguishable.
+- Marked by default (`mark=True`, also for `deterministic_record`): street number made of uppercase letters only (e.g. `UCJ-DR`, random, excluding I and O), "架空" (fictional) in the building name, and an unassignable phone number. Fixed lines keep the real area code for the address and fill the local exchange code with zeros (e.g. `018-000-7631`); mobiles use `090-0000-xxxx`. The last 4 digits stay random so that records remain distinguishable.
 - Grounds: MIC's Telecommunications Numbering Plan (Notice No. 6 of 2019) excludes 0 as digit C of mobile numbers (`090-C...`). For fixed lines the plan has no explicit rule, but in MIC's number-designation tables no local exchange code starting with 0 or 1 is designated, and same-area dialing omits the domestic prefix 0 (so a leading 0 would be ambiguous). This is "not assigned and not usable today", not a guarantee for the future.
 - With `mark=False`, street numbers, buildings and phone numbers are random and may coincide with real ones. Do not call generated numbers.
 - Area-code mapping is a coarse, automated mapping of MIC number areas onto postcode towns; where a boundary splits a town by chome, both candidates are kept.

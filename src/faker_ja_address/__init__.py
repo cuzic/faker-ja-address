@@ -16,6 +16,8 @@ __version__ = "0.1.0"
 
 MOBILE_PREFIXES = ("090", "080", "070")
 MARK_WORD = "架空"
+# 印ありの番地に使う英字。数字の 0/1 と見誤りやすい I と O は除く
+_BANCHI_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ"
 _BUILDING_NAMES = ("さくら", "みどり", "ひかり", "あおば", "けやき", "ひばり", "つばき", "かえで", "すみれ", "あさひ")
 _BUILDING_KINDS = ("ハイツ", "コーポ", "マンション", "レジデンス", "荘", "ビル")
 
@@ -49,8 +51,8 @@ def _make(pick: Callable[[int], int], mark: bool, mobile: bool) -> JPAddress:
     """pick(n) は 0..n-1 の整数を返す。乱数源を差し替えて seed 再現と HMAC 決定性の両方に使う。"""
     zipc, pref, city, town, pref_k, city_k, town_k, areas = _rows()[pick(len(_rows()))]
     if mark:
-        # 900 番台の番地、「架空」入りの建物名、実在しえない電話番号で、架空だと一目で分かるようにする
-        banchi = f"{900 + pick(100)}-{1 + pick(30)}"
+        # 英字だけの番地、「架空」入りの建物名、実在しえない電話番号で、架空だと一目で分かるようにする
+        banchi = f"{_letters(pick, 3)}-{_letters(pick, 2)}"
         building = f"{MARK_WORD}{_BUILDING_NAMES[pick(len(_BUILDING_NAMES))]}{_BUILDING_KINDS[pick(len(_BUILDING_KINDS))]} {1 + pick(9)}0{1 + pick(9)}"
     else:
         banchi = f"{1 + pick(9)}-{1 + pick(30)}-{1 + pick(20)}"
@@ -70,6 +72,10 @@ def _make(pick: Callable[[int], int], mark: bool, mobile: bool) -> JPAddress:
         local = "0" * n if mark else str(2 + pick(8)) + _digits(pick, n - 1)
         phone = f"{area}-{local}-{_digits(pick, 4)}"
     return JPAddress(f"{zipc[:3]}-{zipc[3:]}", pref, city, town, banchi, building, phone, pref_k, city_k, town_k)
+
+
+def _letters(pick: Callable[[int], int], n: int) -> str:
+    return "".join(_BANCHI_LETTERS[pick(len(_BANCHI_LETTERS))] for _ in range(n))
 
 
 def _digits(pick: Callable[[int], int], n: int) -> str:
